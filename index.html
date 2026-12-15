@@ -25,11 +25,11 @@
     <h1>HTML 預覽與 JPG 截圖工具</h1>
     <div class="controls">
       <input id="fileInput" type="file" accept=".html,.htm,text/html">
-      <button id="captureBtn" disabled>截圖並下載 JPG</button>
+      <button id="captureBtn" disabled>截圖並儲存／分享 JPG</button>
       <button id="reloadBtn" class="secondary" disabled>重新載入</button>
     </div>
     <div id="status">請選擇要開啟的 HTML 檔案。</div>
-    <div class="hint">選取 HTML 後會在下方預覽。按「截圖並下載 JPG」即可將整份內容輸出成圖片；長頁面會自動依內容高度截圖。</div>
+    <div class="hint">選取 HTML 後會在下方預覽。按「截圖並儲存／分享 JPG」即可輸出整份內容；手機瀏覽器支援時會開啟原生分享選單，可選「儲存影像」或相簿，否則會直接下載。</div>
   </section>
 
   <main class="preview-wrap">
@@ -122,11 +122,40 @@
         scrollX: 0,
         scrollY: 0
       });
+      const blob = await new Promise((resolve, reject) => {
+        canvas.toBlob(result => {
+          if (result) resolve(result);
+          else reject(new Error('無法建立 JPG 檔案'));
+        }, 'image/jpeg', 0.95);
+      });
+      const file = new File([blob], currentName + '.jpg', { type: 'image/jpeg' });
+      const shareData = {
+        files: [file],
+        title: currentName
+      };
+
+      if (navigator.share && navigator.canShare && navigator.canShare(shareData)) {
+        try {
+          await navigator.share(shareData);
+          status.textContent = '分享已完成；若選擇「儲存影像」，請到相簿確認。';
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') {
+            status.textContent = '已取消分享；若要下載，可再按一次按鈕。';
+            return;
+          }
+          console.error(err);
+          status.textContent = '無法開啟分享選單，改為下載 JPG。';
+        }
+      }
+
       const link = document.createElement('a');
-      link.download = currentName + '.jpg';
-      link.href = canvas.toDataURL('image/jpeg', 0.95);
+      const objectUrl = URL.createObjectURL(blob);
+      link.download = file.name;
+      link.href = objectUrl;
       link.click();
-      status.textContent = `JPG 已產生（${canvas.width} × ${canvas.height}px）。`;
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      status.textContent = `JPG 已下載（${canvas.width} × ${canvas.height}px）。`;
     } catch (err) {
       console.error(err);
       status.textContent = '截圖失敗。若原始 HTML 使用外部圖片或特殊舊式元件，請先確認網路連線，或改用 Chrome/Edge 開啟。';
