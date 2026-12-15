@@ -45,6 +45,11 @@
   .preview-wrap { width: 1224px; max-width: none; margin: auto; overflow: auto; background: white; border: 1px solid #dce1e8; border-radius: 10px; padding: 12px; }
   #preview { display: block; width: 1200px; min-width: 1200px; min-height: 300px; border: 0; background: white; }
   .hint { margin-top: 8px; font-size: 12px; color: #6c7480; line-height: 1.6; }
+  @media (max-width: 1199px) {
+    body { min-width: 0; padding: 12px; }
+    .toolbar { width: 100%; }
+    .preview-wrap { width: 100%; overflow: hidden; }
+  }
 </style>
 </head>
 <body>
@@ -75,6 +80,22 @@
   const status = document.getElementById('status');
   let currentHtml = '';
   let currentName = 'webpage';
+  let previewHeight = 500;
+
+  function syncPreviewScale() {
+    const previewWrap = frame.parentElement;
+    if (window.matchMedia('(max-width: 1199px)').matches) {
+      const availableWidth = Math.max(previewWrap.clientWidth - 24, 1);
+      const scale = availableWidth / 1200;
+      frame.style.transform = `scale(${scale})`;
+      frame.style.transformOrigin = 'top left';
+      previewWrap.style.height = `${previewHeight * scale + 26}px`;
+    } else {
+      frame.style.transform = '';
+      frame.style.transformOrigin = '';
+      previewWrap.style.height = '';
+    }
+  }
 
   function loadHtml(source) {
     currentHtml = source;
@@ -106,7 +127,9 @@
 
         // Give the browser a moment to recalculate the table layout after CSS injection.
         const height = Math.max(doc.documentElement.scrollHeight, doc.body ? doc.body.scrollHeight : 0, 500);
+        previewHeight = height;
         frame.style.height = height + 'px';
+        syncPreviewScale();
         captureBtn.disabled = false;
         downloadBtn.disabled = false;
         reloadBtn.disabled = false;
@@ -133,11 +156,15 @@
     fileInput.value = '';
     frame.removeAttribute('srcdoc');
     frame.style.height = '';
+    previewHeight = 500;
+    syncPreviewScale();
     captureBtn.disabled = true;
     downloadBtn.disabled = true;
     reloadBtn.disabled = true;
     status.textContent = '請選擇要開啟的 HTML 檔案。';
   });
+
+  window.addEventListener('resize', syncPreviewScale);
 
   captureBtn.addEventListener('click', async () => {
     if (!frame.contentDocument || !window.html2canvas) {
