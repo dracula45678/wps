@@ -27,7 +27,7 @@
       <input id="fileInput" type="file" accept=".html,.htm,text/html">
       <button id="captureBtn" disabled>截圖並儲存／分享 JPG</button>
       <button id="downloadBtn" class="secondary" disabled>純下載 JPG 到檔案</button>
-      <button id="reloadBtn" class="secondary" disabled>重新載入</button>
+      <button id="reloadBtn" class="secondary" disabled>清除</button>
     </div>
     <div id="status">請選擇要開啟的 HTML 檔案。</div>
     <div class="hint">選取 HTML 後會在下方預覽。按「截圖並儲存／分享 JPG」即可輸出整份內容；手機瀏覽器支援時會開啟原生分享選單，可選「儲存影像」或相簿，否則會直接下載。</div>
@@ -101,7 +101,15 @@
   });
 
   reloadBtn.addEventListener('click', () => {
-    if (currentHtml) loadHtml(currentHtml);
+    currentHtml = '';
+    currentName = 'webpage';
+    fileInput.value = '';
+    frame.removeAttribute('srcdoc');
+    frame.style.height = '';
+    captureBtn.disabled = true;
+    downloadBtn.disabled = true;
+    reloadBtn.disabled = true;
+    status.textContent = '請選擇要開啟的 HTML 檔案。';
   });
 
   captureBtn.addEventListener('click', async () => {
