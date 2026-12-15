@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTML 預覽與 JPG 截圖工具</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: #f3f5f8; color: #222; font-family: Arial, "Noto Sans TC", sans-serif; }
+  .toolbar { max-width: 1200px; margin: 0 auto 16px; padding: 18px; background: #fff; border: 1px solid #dce1e8; border-radius: 12px; box-shadow: 0 2px 8px #0000000a; }
+  h1 { margin: 0 0 12px; font-size: 22px; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  input[type=file] { max-width: 100%; }
+  button { border: 0; border-radius: 8px; padding: 10px 16px; background: #1769d2; color: white; font-size: 14px; cursor: pointer; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.secondary { background: #596579; }
+  #status { margin-top: 10px; color: #5c6675; font-size: 13px; }
+  .preview-wrap { width: 1224px; max-width: none; margin: auto; overflow: auto; background: white; border: 1px solid #dce1e8; border-radius: 10px; padding: 12px; }
+  #preview { display: block; width: 1200px; min-width: 1200px; min-height: 300px; border: 0; background: white; }
+  .hint { margin-top: 8px; font-size: 12px; color: #6c7480; line-height: 1.6; }
+</style>
+</head>
+<body>
+  <section class="toolbar">
+    <h1>HTML 預覽與 JPG 截圖工具</h1>
+    <div class="controls">
+      <input id="fileInput" type="file" accept=".html,.htm,text/html">
+      <button id="captureBtn" disabled>截圖並下載 JPG</button>
+      <button id="reloadBtn" class="secondary" disabled>重新載入</button>
+    </div>
+    <div id="status">請選擇要開啟的 HTML 檔案。</div>
+    <div class="hint">選取 HTML 後會在下方預覽。按「截圖並下載 JPG」即可將整份內容輸出成圖片；長頁面會自動依內容高度截圖。</div>
+  </section>
+
+  <main class="preview-wrap">
+    <iframe id="preview" title="HTML 預覽"></iframe>
+  </main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script>
+(() => {
+  const fileInput = document.getElementById('fileInput');
+  const frame = document.getElementById('preview');
+  const captureBtn = document.getElementById('captureBtn');
+  const reloadBtn = document.getElementById('reloadBtn');
+  const status = document.getElementById('status');
+  let currentHtml = '';
+  let currentName = 'webpage';
+
+  function loadHtml(source) {
+    currentHtml = source;
+    frame.srcdoc = source;
+    status.textContent = 'HTML 載入中…';
+    frame.onload = () => {
+      try {
+        const doc = frame.contentDocument;
+
+        // Prevent long email addresses / unbroken strings from stretching table columns.
+        const wrapStyle = doc.createElement('style');
+        wrapStyle.textContent = `
+          html, body { width: 1200px !important; min-width: 1200px !important; max-width: none !important; }
+          body { box-sizing: border-box; }
+          table { max-width: 1200px; }
+          td, th {
+            white-space: normal !important;
+            overflow-wrap: anywhere !important;
+            word-break: break-word !important;
+          }
+          pre {
+            white-space: pre-wrap !important;
+            overflow-wrap: anywhere !important;
+            word-break: break-word !important;
+          }
+          img { max-width: 100%; height: auto; }
+        `;
+        doc.head.appendChild(wrapStyle);
+
+        // Give the browser a moment to recalculate the table layout after CSS injection.
+        const height = Math.max(doc.documentElement.scrollHeight, doc.body ? doc.body.scrollHeight : 0, 500);
+        frame.style.height = height + 'px';
+        captureBtn.disabled = false;
+        reloadBtn.disabled = false;
+        status.textContent = `載入完成，內容高度約 ${height}px。`;
+      } catch (e) {
+        status.textContent = '無法讀取預覽內容，請確認檔案格式。';
+      }
+    };
+  }
+
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files && fileInput.files[0];
+    if (!file) return;
+    currentName = file.name.replace(/\.(html?|HTML?)$/, '') || 'webpage';
+    const reader = new FileReader();
+    reader.onload = () => loadHtml(String(reader.result || ''));
+    reader.onerror = () => status.textContent = '讀取檔案失敗。';
+    reader.readAsText(file, 'UTF-8');
+  });
+
+  reloadBtn.addEventListener('click', () => {
+    if (currentHtml) loadHtml(currentHtml);
+  });
+
+  captureBtn.addEventListener('click', async () => {
+    if (!frame.contentDocument || !window.html2canvas) {
+      status.textContent = '截圖程式尚未載入，請確認網路連線後重新整理。';
+      return;
+    }
+    captureBtn.disabled = true;
+    status.textContent = '正在產生 JPG，請稍候…';
+    try {
+      const doc = frame.contentDocument;
+      await new Promise(resolve => setTimeout(resolve, 350));
+      const target = doc.documentElement;
+      const canvas = await html2canvas(target, {
+        backgroundColor: '#ffffff',
+        scale: 2,
+        useCORS: true,
+        logging: false,
+        windowWidth: 1200,
+        windowHeight: Math.max(target.scrollHeight, 500),
+        scrollX: 0,
+        scrollY: 0
+      });
+      const link = document.createElement('a');
+      link.download = currentName + '.jpg';
+      link.href = canvas.toDataURL('image/jpeg', 0.95);
+      link.click();
+      status.textContent = `JPG 已產生（${canvas.width} × ${canvas.height}px）。`;
+    } catch (err) {
+      console.error(err);
+      status.textContent = '截圖失敗。若原始 HTML 使用外部圖片或特殊舊式元件，請先確認網路連線，或改用 Chrome/Edge 開啟。';
+    } finally {
+      captureBtn.disabled = false;
+    }
+  });
+})();
+</script>
+</body>
+</html>
